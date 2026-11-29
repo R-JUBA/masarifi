@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>مصاريفي</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--text:#111827;--muted:#4b5563;--primary:#0f766e;--primary-hover:#115e59;--line:#e5e7eb;--danger:#e11d48;--green:#059669;--shadow:0 8px 24px -12px rgba(15,23,42,.18);--radius:20px}
+:root{--bg:#f6f7f9;--card:#fff;--text:#111827;--muted:#4b5563;--primary:#0f766e;--primary-hover:#115e59;--line:#e5e7eb;--danger:#e11d48;--green:#16a34a;--shadow:0 8px 24px -12px rgba(15,23,42,.18);--radius:20px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Cairo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;outline:none}
@@ -81,7 +81,7 @@ body.dark .drag-placeholder{background:rgba(15,118,110,.2)}
 .drag-item .cat-actions button{padding:4px 10px;font-size:12px;border-radius:8px}
 .sub-cat-item{padding-inline-start:32px;background:var(--bg)}
 .catrow>summary{list-style:none;cursor:pointer}.catrow>summary::-webkit-details-marker{display:none}.catrow .car{display:inline-block;transition:transform .2s}.catrow[open] .car{transform:rotate(180deg)}
-body.dark{--bg:#0b1220;--card:#131c2e;--text:#f1f5f9;--muted:#94a3b8;--line:#243049;--shadow:0 4px 6px -1px rgba(0,0,0,0.2)}
+body.dark{--green:#34d399;--bg:#0b1220;--card:#131c2e;--text:#f1f5f9;--muted:#94a3b8;--line:#243049;--shadow:0 4px 6px -1px rgba(0,0,0,0.2)}
 body.dark .hero{background:linear-gradient(135deg,#020617,#115e59)}
 body.dark .field input,body.dark .field select,body.dark .search-bar input,body.dark .search-bar select,body.dark .filter-row select,body.dark .filter-row input[type="date"]{background:#0f172a}
 body.dark .danger{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.2)}
@@ -555,9 +555,9 @@ function renderSubChips(){
     +'</div>';
   try{updEvInfo()}catch(e){}
 }
-function delSubCat(sid,hid){
+async function delSubCat(sid,hid){
   const c=cats.find(x=>x.id===sid);if(!c||!c.parent)return;const p=cat(c.parent);
-  if(!confirm('حذف «'+c.name+'»؟ ستُنقل مصاريفه السابقة إلى «'+p.name+'».'))return;
+  if(!(await askC('حذف «'+c.name+'»؟ ستُنقل مصاريفه السابقة إلى «'+p.name+'».')))return;
   expenses.forEach(e=>{if(e.category===sid)e.category=p.id});
   recurring.forEach(r=>{if(r.category===sid)r.category=p.id});
   (cfg.favs||[]).forEach(f=>{if(f.category===sid)f.category=p.id});
@@ -947,7 +947,7 @@ function statView(){
       </div>
     </div>
     ${monthIncome === 0 ? '<div class="muted" style="font-size:11px; margin-top:8px;">لا يوجد دخل مسجل في هذه الفترة. أضف إيداعاً من المحافظ.</div>' : ''}
-    ${debtPaid > 0 ? `<div style="background:var(--bg); padding:10px; border-radius:10px; margin-top:10px;">
+    ${debtPaid > 0 ? `<div style="background:var(--bg); padding:10px; border-radius:10px; margin-top:10px; border-inline-start:4px solid var(--danger);">
       <div class="row"><span>🤝 سداد ديون</span><b style="color:var(--danger);">${fmt(debtPaid)}</b></div>
       <div class="muted" style="font-size:11px; margin-top:6px;"><span>لا تدخل في المصاريف</span></div>
       <div class="muted" style="font-size:11px; margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;"><span>خُصم من المحافظ:</span><b>${fmt(debtPaidW)}</b><span>·</span><span>لم يُخصم:</span><b>${fmt(debtPaidN)}</b></div>
@@ -1059,14 +1059,20 @@ function evBtns(kind,i){
 }
 function evWarn(i){const v=i&&evById(i);if(!v||!(v.budget>0))return'';const p=evSpent(v)/v.budget*100;return p>=100?'⛔ تجاوزت ميزانية '+v.name:p>=cfg.warn?'⚠️ اقتربت من ميزانية '+v.name+' ('+Math.round(p)+'٪)':''}
 function evHidMsg(i){const v=i&&evById(i);return v&&!v.inc?v.emoji+' سُجّل ضمن «'+v.name+'» (خارج المصاريف)':''}
-function evDlg(html,btns){
+function evDlg(html,btns,cv){
   return new Promise(res=>{
     const o=document.createElement('div');
     o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;z-index:1300;padding:16px';
-    o.innerHTML='<div role="dialog" aria-modal="true" style="background:var(--card);color:var(--text);width:100%;max-width:420px;border-radius:20px;padding:18px;box-shadow:0 10px 25px rgba(0,0,0,.25);max-height:85vh;overflow:auto"><div style="margin-bottom:14px;line-height:1.8;font-size:14px">'+html+'</div><div style="display:flex;flex-direction:column;gap:8px">'+btns.map((b,i)=>'<button type="button" data-k="'+i+'" class="'+(b.cls||'')+'" style="width:100%;padding:12px">'+b.t+'</button>').join('')+'</div></div>';
+    o.innerHTML='<div role="dialog" aria-modal="true" style="background:var(--card);color:var(--text);width:100%;max-width:420px;border-radius:20px;padding:18px;box-shadow:0 10px 25px rgba(0,0,0,.25);max-height:85vh;overflow:auto"><div style="margin-bottom:14px;line-height:1.8;font-size:14px">'+html+'</div><div style="display:flex;flex-direction:column;gap:8px">'+btns.map((b,i)=>'<button type="button" data-k="'+i+'" class="'+(b.cls||'')+'" style="width:100%;padding:12px;'+(b.st||'')+'">'+b.t+'</button>').join('')+'</div></div>';
     document.body.appendChild(o);ico(o);tr(o);
     o.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{o.remove();res(btns[+b.dataset.k].v)});
+    if(cv!==undefined)o.onclick=e=>{if(e.target===o){o.remove();res(cv)}};
   });
+}
+function askC(txt,o){
+  o=o||{};const dl=o.ok===undefined||o.danger;
+  return evDlg('<div style="display:flex;gap:12px;align-items:flex-start"><div style="flex-shrink:0;margin-top:2px;color:'+(dl?'var(--danger)':'var(--primary)')+'">'+(dl?evIc(EV_TRASH):'⚠️')+'</div><div style="min-width:0"><b style="font-size:16px;display:block;margin-bottom:6px">'+esc(o.title||(dl?'تأكيد الحذف':'تأكيد'))+'</b><span style="word-break:break-word">'+esc(txt)+'</span></div></div>',
+    [{v:true,t:esc(o.ok||'حذف'),st:dl?'background:var(--danger);border:0;color:#fff':''},{v:false,t:'إلغاء',cls:'secondary'}],false);
 }
 async function evChoose(d,c){
   const m=evMatches(d,c);
@@ -1088,8 +1094,7 @@ function evHidHTML(){
 }
 function evStatHTML(){
   const mk=smo(),rows=events.map(v=>({v,s:sum(expenses.filter(x=>x.ev===v.id&&mOf(x)===mk))})).filter(o=>o.s>0);
-  if(!rows.length)return'';
-  return '<div style="background:var(--bg);padding:10px;border-radius:10px;margin-top:10px">'+rows.map(({v,s})=>'<div style="margin-bottom:8px"><div class="row"><span>'+esc(v.emoji)+' '+esc(v.name)+'</span><b style="color:var(--danger)">'+fmt(s)+'</b></div><div class="muted" style="font-size:11px;margin-top:4px">'+(v.inc?'<span>ضمن المصاريف</span>':'<span>لا تدخل في المصاريف</span>')+(v.budget>0?' · <span>إجمالي الحدث:</span> <b>'+fmt(evSpent(v))+' / '+fmt(v.budget)+'</b>':'')+'</div></div>').join('')+'</div>';
+  return rows.map(({v,s})=>{const c=safeCol(v.color);return '<div style="background:var(--bg);padding:10px;border-radius:10px;margin-top:10px;border-inline-start:4px solid '+c+'"><div class="row"><span>'+esc(v.emoji)+' '+esc(v.name)+'</span><b style="color:'+c+'">'+fmt(s)+'</b></div><div class="muted" style="font-size:11px;margin-top:6px">'+(v.inc?'<span>ضمن المصاريف</span>':'<span>لا تدخل في المصاريف</span>')+(v.budget>0?' · <span>إجمالي الحدث:</span> <b>'+fmt(evSpent(v))+' / '+fmt(v.budget)+'</b>':'')+'</div></div>'}).join('');
 }
 function evCardHTML(v){
   const ex=expenses.filter(x=>x.ev===v.id).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0),sp=evSpent(v),t=today(),act=v.start<=t&&t<=v.end,
@@ -1105,8 +1110,14 @@ function evCardHTML(v){
    +(ex.length?'<details class="card grp" data-grp="ev-'+esc(v.id)+'" style="margin:10px 0 0;box-shadow:none"><summary><span>المصاريف</span> ('+ex.length+')</summary><div style="margin-top:8px">'+ex.slice(0,50).map(x=>expRow(x,1)).join('')+(ex.length>50?'<div class="muted" style="text-align:center">+ '+(ex.length-50)+'</div>':'')+'</div></details>':'<div class="muted" style="margin-top:8px">لا توجد مصاريف مربوطة بعد.</div>')
    +'</div>';
 }
+const EV_PAL=['#7c3aed','#d97706','#2563eb','#db2777','#ea580c','#0891b2','#64748b','#dc2626'];
+function evDot(c){return 'width:34px;height:34px;border-radius:50%;padding:0;margin:0;flex-shrink:0;background:'+c+';border:2px solid var(--card)'}
+function evCols(cur){
+  cur=safeCol(cur);const l=EV_PAL.slice();if(!l.some(x=>x.toLowerCase()===cur.toLowerCase()))l.push(cur);
+  return l.map(c=>'<button type="button" data-evcol="'+c+'" aria-label="لون" style="'+evDot(c)+'"></button>').join('')+'<button type="button" id="evColMore" aria-label="لون مخصص" style="width:34px;height:34px;border-radius:50%;padding:0;margin:0;flex-shrink:0;background:var(--bg);color:var(--muted);border:2px dashed var(--line);font-size:20px;line-height:1">+</button>';
+}
 function evFormHTML(){
-  const nw=evForm==='new',v=nw?{id:'',name:'',emoji:'🎉',color:'#0f766e',start:today(),end:today(),budget:0,inc:true,cats:[],all:[]}:evById(evForm);
+  const nw=evForm==='new',v=nw?{id:'',name:'',emoji:'🎉',color:'#7c3aed',start:today(),end:today(),budget:0,inc:true,cats:[],all:[]}:evById(evForm);
   if(!v){evForm=null;return''}
   const mains=cats.filter(c=>!c.parent||!cats.some(m=>m.id===c.parent)),
     cb='width:20px;height:20px;accent-color:var(--primary);margin:0;flex-shrink:0',
@@ -1120,7 +1131,8 @@ function evFormHTML(){
      +'</div>'}).join('');
   return '<form id="evf" class="card"><h2>'+(nw?'➕ إضافة حدث':'✏️ تعديل الحدث')+'</h2>'
    +'<div class="field"><label>اسم الحدث</label><input name="name" required maxlength="40" value="'+esc(v.name)+'"></div>'
-   +'<div class="grid"><div class="field"><label>إيموجي</label><input name="emoji" maxlength="8" value="'+esc(v.emoji)+'" style="text-align:center;font-size:20px"></div><div class="field"><label>اللون</label><input name="color" type="color" value="'+safeCol(v.color)+'" style="height:46px;padding:4px"></div></div>'
+   +'<div class="field"><label>إيموجي</label><input name="emoji" maxlength="8" value="'+esc(v.emoji)+'" style="text-align:center;font-size:20px"></div>'
+   +'<div class="field"><label>اللون</label><div style="display:flex;flex-wrap:wrap;gap:12px;padding:6px 4px">'+evCols(v.color)+'</div><input type="hidden" name="color" value="'+safeCol(v.color)+'"><input type="color" id="evColPick" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></div>'
    +'<div class="grid"><div class="field"><label>تاريخ البداية</label><input name="start" type="date" required value="'+esc(v.start)+'"></div><div class="field"><label>تاريخ النهاية</label><input name="end" type="date" required value="'+esc(v.end)+'"></div></div>'
    +'<div class="field"><label>ميزانية الحدث (اختياري)</label><input name="budget" type="number" min="0" step=".01" value="'+(v.budget||'')+'" placeholder="0"></div>'
    +'<label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600;margin:8px 0 0;padding:10px;background:var(--bg);border-radius:12px;border:1px solid var(--line)"><input type="checkbox" name="inc"'+(v.inc?' checked':'')+' style="'+cb+'"><span>إضافته إلى المصاريف</span></label>'
@@ -1150,9 +1162,9 @@ function evToggle(fm,mid,open){
 }
 function bindEv(){
   document.querySelectorAll('[data-evedit]').forEach(b=>b.onclick=()=>{evForm=b.dataset.evedit;render(true)});
-  document.querySelectorAll('[data-evdel]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-evdel]').forEach(b=>b.onclick=async()=>{
     const v=evById(b.dataset.evdel);if(!v)return;
-    if(!confirm('حذف هذا الحدث؟ تبقى مصاريفه في سجلك العادي.'))return;
+    if(!(await askC('حذف هذا الحدث؟ تبقى مصاريفه في سجلك العادي.')))return;
     const i=events.indexOf(v);events=events.filter(x=>x.id!==v.id);if(evForm===v.id)evForm=null;save();render();
     offerUndo('تم حذف الحدث',()=>{events.splice(Math.min(i,events.length),0,v);save();render()});
   });
@@ -1175,6 +1187,14 @@ function bindEv(){
   fm.querySelectorAll('input[data-evm]').forEach(mb=>{mb.onchange=()=>{rowsOf(mb.dataset.evm).forEach(i=>i.checked=mb.checked);mb.indeterminate=false;evSyncMain(fm,mb.dataset.evm);evToggle(fm,mb.dataset.evm,mb.checked&&rowsOf(mb.dataset.evm).length>0)};evSyncMain(fm,mb.dataset.evm);if(mb.indeterminate)evToggle(fm,mb.dataset.evm,true)});
   fm.querySelectorAll('input[data-evs]').forEach(i=>i.onchange=()=>evSyncMain(fm,i.dataset.evs));
   fm.querySelectorAll('[data-evt]').forEach(b=>b.onclick=()=>evToggle(fm,b.dataset.evt));
+  const hc=fm.querySelector('[name=color]'),cp=fm.querySelector('#evColPick'),mo=fm.querySelector('#evColMore');
+  const mark=()=>fm.querySelectorAll('[data-evcol]').forEach(b=>{const on=b.dataset.evcol.toLowerCase()===String(hc.value).toLowerCase();b.style.outline=on?'3px solid var(--text)':'none';b.style.outlineOffset='2px'});
+  const pick=c=>{hc.value=c;mark()};
+  fm.querySelectorAll('[data-evcol]').forEach(b=>b.onclick=()=>pick(b.dataset.evcol));
+  if(mo)mo.onclick=()=>{cp.value=safeCol(hc.value);cp.click()};
+  if(cp)cp.oninput=()=>{const c=cp.value;let b=Array.from(fm.querySelectorAll('[data-evcol]')).find(x=>x.dataset.evcol.toLowerCase()===c.toLowerCase());
+    if(!b){b=document.createElement('button');b.type='button';b.dataset.evcol=c;b.setAttribute('aria-label','لون');b.style.cssText=evDot(c);b.onclick=()=>pick(c);mo.parentNode.insertBefore(b,mo)}pick(c)};
+  mark();
   const inc=fm.querySelector('[name=inc]'),n1=fm.querySelector('#evIn1'),n2=fm.querySelector('#evIn2'),cbx=fm.querySelector('#evCatBox'),sy=()=>{n1.style.display=inc.checked?'':'none';n2.style.display=inc.checked?'none':'';cbx.style.display=inc.checked?'':'none'};
   inc.onchange=sy;sy();
   fm.onsubmit=async e=>{
@@ -1195,7 +1215,7 @@ function bindEv(){
       if(old&&old.inc&&!nv.inc){
         const hn=expenses.filter(x=>x.ev===old.id);
         if(hn.length){
-          fm._bz=1;let r2;try{r2=await evDlg('<b>⚠️ <span>ستُخفى مصاريف هذا الحدث من سجل المصاريف ومن إجمالي الشهر:</span></b><div style="margin:8px 0"><bdi>'+hn.length+'</bdi> <span>مصاريف</span> ('+fmt(sum(hn))+')</div>',[{v:'ok',t:'متابعة'},{v:'cancel',t:'إلغاء',cls:'secondary'}])}finally{fm._bz=0}
+          fm._bz=1;let r2;try{r2=await evDlg('<b>⚠️ <span>ستُخفى مصاريف هذا الحدث من سجل المصاريف ومن إجمالي الشهر:</span></b><div style="margin:8px 0"><bdi>'+hn.length+'</bdi> <span>مصاريف</span> ('+fmt(sum(hn))+')</div>',[{v:'ok',t:'متابعة'},{v:'cancel',t:'إلغاء',cls:'secondary'}],'cancel')}finally{fm._bz=0}
           if(r2!=='ok')return;
         }
       }
@@ -1203,7 +1223,7 @@ function bindEv(){
       if(aff.length){
         const g={};aff.forEach(x=>{const k=x.category;g[k]=g[k]||{n:0,s:0};g[k].n++;g[k].s=round(g[k].s+Number(x.amount))});
         const lines=Object.entries(g).map(([k,o])=>'<div>«'+esc(cat(k).name)+'»: <bdi>'+o.n+'</bdi> <span>مصاريف</span> ('+fmt(o.s)+')</div>').join('');
-        fm._bz=1;let r;try{r=await evDlg('<b>⚠️ <span>فئات أُزيلت من الحدث وفيها مصاريف مربوطة به:</span></b><div style="margin:8px 0">'+lines+'</div><div class="muted"><span>المصاريف الجديدة لن تُربط تلقائياً بهذه الفئات.</span></div>',[{v:'keep',t:'إبقاء السابقة في الحدث'},{v:'drop',t:'إزالتها من الحدث',cls:'secondary'},{v:'cancel',t:'إلغاء',cls:'danger'}])}finally{fm._bz=0}
+        fm._bz=1;let r;try{r=await evDlg('<b>⚠️ <span>فئات أُزيلت من الحدث وفيها مصاريف مربوطة به:</span></b><div style="margin:8px 0">'+lines+'</div><div class="muted"><span>المصاريف الجديدة لن تُربط تلقائياً بهذه الفئات.</span></div>',[{v:'keep',t:'إبقاء السابقة في الحدث'},{v:'drop',t:'إزالتها من الحدث',cls:'secondary'},{v:'cancel',t:'إلغاء',cls:'danger'}],'cancel')}finally{fm._bz=0}
         if(r==='cancel')return;
         if(r==='drop')aff.forEach(x=>{delete x.ev});
       }
@@ -1441,6 +1461,7 @@ Object.assign(D,{
 
 Object.assign(D,{"أحداث خاصة": ["Événements spéciaux", "Special events"], "إضافة حدث": ["Ajouter un événement", "Add event"], "تعديل الحدث": ["Modifier l’événement", "Edit event"], "اسم الحدث": ["Nom de l’événement", "Event name"], "تاريخ البداية": ["Date de début", "Start date"], "تاريخ النهاية": ["Date de fin", "End date"], "ميزانية الحدث (اختياري)": ["Budget de l’événement (facultatif)", "Event budget (optional)"], "إضافته إلى المصاريف": ["L’inclure dans les dépenses", "Include in expenses"], "ضمن المصاريف": ["Inclus dans les dépenses", "Included in expenses"], "خارج المصاريف": ["Hors dépenses", "Outside expenses"], "جارٍ": ["En cours", "Ongoing"], "المصروف": ["Dépensé", "Spent"], "تجاوزت الميزانية بـ": ["Budget dépassé de", "Over budget by"], "لا توجد مصاريف مربوطة بعد.": ["Aucune dépense liée pour l’instant.", "No linked expenses yet."], "لا توجد أحداث بعد.": ["Aucun événement pour l’instant.", "No events yet."], "الفئات المعنية": ["Catégories concernées", "Categories included"], "حفظ الحدث": ["Enregistrer l’événement", "Save event"], "مصاريف مخفية": ["dépenses masquées", "hidden expenses"], "مصروف مخفي": ["dépense masquée", "hidden expense"], "إجمالي الحدث:": ["Total de l’événement :", "Event total:"], "إبقاء السابقة في الحدث": ["Garder les anciennes dans l’événement", "Keep earlier ones in the event"], "إزالتها من الحدث": ["Les retirer de l’événement", "Remove them from the event"], "مصاريف": ["dépenses", "expenses"], "أدخل اسم الحدث": ["Saisissez le nom de l’événement", "Enter the event name"], "تاريخ النهاية قبل البداية": ["La date de fin précède le début", "End date is before start date"], "اختر فئة واحدة على الأقل": ["Choisissez au moins une catégorie", "Pick at least one category"], "تم حفظ الحدث": ["Événement enregistré", "Event saved"], "تم حذف الحدث": ["Événement supprimé", "Event deleted"], "حذف هذا الحدث؟ تبقى مصاريفه في سجلك العادي.": ["Supprimer cet événement ? Ses dépenses restent dans votre journal.", "Delete this event? Its expenses stay in your regular log."], "⚠️ هذا المصروف يقع ضمن أكثر من حدث. اختر الحدث:": ["⚠️ Cette dépense relève de plusieurs événements. Choisissez :", "⚠️ This expense falls under several events. Choose one:"], "⚠️ فئات أُزيلت من الحدث وفيها مصاريف مربوطة به:": ["⚠️ Catégories retirées de l’événement avec des dépenses liées :", "⚠️ Categories removed from the event still have linked expenses:"], "فئات أُزيلت من الحدث وفيها مصاريف مربوطة به:": ["Catégories retirées de l’événement avec des dépenses liées :", "Categories removed from the event still have linked expenses:"], "المصاريف الجديدة لن تُربط تلقائياً بهذه الفئات.": ["Les nouvelles dépenses ne seront plus liées automatiquement à ces catégories.", "New expenses will no longer be linked automatically to these categories."], "هذا المصروف يقع ضمن أكثر من حدث. اختر الحدث:": ["Cette dépense relève de plusieurs événements. Choisissez :", "This expense falls under several events. Choose one:"]});
 Object.assign(D,{"ستُخفى مصاريف هذا الحدث من سجل المصاريف ومن إجمالي الشهر:": ["Les dépenses de cet événement seront masquées du journal et du total du mois :", "This event’s expenses will be hidden from the log and the month total:"], "متابعة": ["Continuer", "Continue"], "تم تسجيل المصروف ضمن الحدث": ["Dépense enregistrée dans l’événement", "Expense recorded in the event"], "أدخل التاريخ": ["Saisissez la date", "Enter the date"], "➕ مصروف": ["➕ Dépense", "➕ Expense"], "لا يُربط به شيء تلقائياً. تسجّل مصاريفه من زر «+ مصروف» في بطاقته، ولا تظهر في سجل المصاريف ولا تزيد إجمالي الشهر، وتظهر في الإحصائيات وهنا فقط. تُخصم من المحفظة كالمعتاد.": ["Rien n’y est lié automatiquement. Ajoutez ses dépenses avec « + Dépense » sur sa carte ; elles n’apparaissent ni dans le journal ni dans le total du mois, seulement dans les statistiques et ici. Elles sont déduites du portefeuille.", "Nothing is linked automatically. Add its expenses with “+ Expense” on its card; they don’t appear in the log or month total, only in statistics and here. They are deducted from the wallet."], "تأشير الفئة الرئيسية يؤشر أنواعها، ويمكنك إزالة ما لا تريده. اختيار أنواع محددة فقط يعني أن المصروف بلا نوع لا يُربط. تُربط بالحدث المصاريف الجديدة فقط تلقائياً.": ["Cocher une catégorie coche ses types ; décochez ceux que vous ne voulez pas. Ne choisir que certains types signifie qu’une dépense sans type n’est pas liée. Seules les nouvelles dépenses sont liées automatiquement.", "Ticking a category ticks its types; untick those you don’t want. Picking only some types means an untyped expense isn’t linked. Only new expenses are linked automatically."]});
+Object.assign(D,{"تأكيد": ["Confirmation", "Confirm"], "تأكيد الحذف": ["Confirmer la suppression", "Confirm deletion"], "تحذير": ["Attention", "Warning"], "تأكيد أخير": ["Dernière confirmation", "Final confirmation"], "حذف نهائياً": ["Supprimer définitivement", "Delete permanently"], "إزالة": ["Retirer", "Remove"], "استيراد البيانات": ["Importer les données", "Import data"], "هل أنت متأكد من حذف جميع البيانات؟ لا يمكن التراجع عن هذه الخطوة!": ["Voulez-vous vraiment supprimer toutes les données ? Cette action est irréversible !", "Are you sure you want to delete all data? This cannot be undone!"]});
 function T1(c){let L=LANG==='fr'?0:1,d=D[c];if(d)return d[L];if(c.includes(' · '))return c.split(' · ').map(x=>T(x)).join(' · ');for(const[re,v]of PAT)if(re.test(c))return c.replace(re,v[L]);let m=/^([^\p{L}\p{N}\s]+\s*)([\s\S]+)$/u.exec(c);if(m){let r=T1(m[2]);if(r!==m[2])return m[1]+r}return c}
 Object.assign(D,{"النوع (اختياري)":["Type (facultatif)","Type (optional)"],"اسم النوع":["Nom du type","Type name"],"هذا النوع موجود مسبقاً":["Ce type existe déjà","This type already exists"],"تمت إضافة النوع":["Type ajouté","Type added"],"تم حذف النوع":["Type supprimé","Type deleted"],"بدون نوع":["Sans type","No type"]});
 Object.assign(D,{"إغلاق":["Fermer","Close"],"اختيار إيموجي":["Choisir un emoji","Pick an emoji"],"مسح التاريخ":["Effacer les dates","Clear dates"],"رصيد غير كافٍ لتسجيل هذا المصروف":["Solde insuffisant pour enregistrer cette dépense","Insufficient balance to record this expense"]});
@@ -1484,12 +1505,12 @@ function bind(){
     if(b.dataset.go === 'categories') { openCatModal(); return; }
     nav(b.dataset.go)
   });
-  let pw1=document.querySelector('#pwf');if(pw1){pw1.onsubmit=async e=>{e.preventDefault();let f=new FormData(pw1),a=String(f.get('p1'));if(cfg.pw&&!(await checkPw(f.get('old'))))return msg('كلمة المرور الحالية غير صحيحة');if(a.length<4)return msg('4 أحرف على الأقل');if(a!==f.get('p2'))return msg('كلمتا المرور غير متطابقتين');cfg.pw=await newPw(a);save();render();msg('تم حفظ كلمة المرور')};let rm=document.querySelector('#rmpw');if(rm)rm.onclick=async()=>{if(!(await checkPw(pw1.elements.old.value)))return msg('أدخل كلمة المرور الحالية');if(!confirm('إزالة كلمة المرور؟'))return;delete cfg.pw;save();render();msg('تمت إزالة الحماية')};let ln=document.querySelector('#lockNow');if(ln)ln.onclick=lockNow;let al=document.querySelector('#al');if(al)al.onchange=()=>{cfg.autoLock=al.checked;save()}}
+  let pw1=document.querySelector('#pwf');if(pw1){pw1.onsubmit=async e=>{e.preventDefault();let f=new FormData(pw1),a=String(f.get('p1'));if(cfg.pw&&!(await checkPw(f.get('old'))))return msg('كلمة المرور الحالية غير صحيحة');if(a.length<4)return msg('4 أحرف على الأقل');if(a!==f.get('p2'))return msg('كلمتا المرور غير متطابقتين');cfg.pw=await newPw(a);save();render();msg('تم حفظ كلمة المرور')};let rm=document.querySelector('#rmpw');if(rm)rm.onclick=async()=>{if(!(await checkPw(pw1.elements.old.value)))return msg('أدخل كلمة المرور الحالية');if(!(await askC('إزالة كلمة المرور؟',{ok:'إزالة'})))return;delete cfg.pw;save();render();msg('تمت إزالة الحماية')};let ln=document.querySelector('#lockNow');if(ln)ln.onclick=lockNow;let al=document.querySelector('#al');if(al)al.onchange=()=>{cfg.autoLock=al.checked;save()}}
   
   let db = document.querySelector('#deleteAllDataBtn');
   if(db) db.onclick = async () => {
-      if(!confirm('🚨 هل أنت متأكد من حذف جميع البيانات؟ لا يمكن التراجع عن هذه الخطوة!')) return;
-      if(!confirm('تأكيد أخير: هل تريد حذف كل شيء والبدء من الصفر؟')) return;
+      if(!(await askC('هل أنت متأكد من حذف جميع البيانات؟ لا يمكن التراجع عن هذه الخطوة!',{title:'تحذير',ok:'متابعة',danger:1}))) return;
+      if(!(await askC('تأكيد أخير: هل تريد حذف كل شيء والبدء من الصفر؟',{title:'تأكيد أخير',ok:'حذف نهائياً',danger:1}))) return;
       try{ if(window.__idb) await window.__idb.clear() }catch{ if(window.__idb) window.__idb.frozen=false; return msg('تعذر حذف البيانات') }
       try{Object.keys(localStorage).filter(k=>k.startsWith('masarifi.')).forEach(k=>localStorage.removeItem(k))}catch{}
       location.reload();
@@ -1526,11 +1547,11 @@ function bind(){
   let cm=document.querySelector('#cm');if(cm)cm.onchange=()=>{cmpMonth=cm.value||'';render()};
   let sm=document.querySelector('#sm');if(sm)sm.onchange=()=>{statMonth=sm.value||'';render()};
   
-  let cg=document.querySelector('#cfgf');if(cg)cg.onsubmit=e=>{
+  let cg=document.querySelector('#cfgf');if(cg)cg.onsubmit=async e=>{
     e.preventDefault();let f=new FormData(cg);
     const newStartDay=Math.min(31,Math.max(1,Math.round(Number(f.get('startDay'))||1)));
     if(newStartDay!==cfg.startDay && expenses.filter(x=>!x.archived).length>0){
-      if(!confirm('تغيير يوم بداية الشهر سيعيد تجميع الميزانية والفترات للمصاريف السابقة. متابعة؟'))return;
+      if(!(await askC('تغيير يوم بداية الشهر سيعيد تجميع الميزانية والفترات للمصاريف السابقة. متابعة؟',{ok:'متابعة'})))return;
     }
     cfg.salary=Math.max(0,round(f.get('salary')));
     cfg.budget=Math.max(0,round(f.get('budget')));
@@ -1586,10 +1607,10 @@ function bind(){
     const nid='w'+id();cfg.wx.push({id:nid,name:n,ico:firstG(f.get('ico'))||'👛'});wallets[nid]=0;
     save();render();msg('تمت إضافة المحفظة');
   };
-  document.querySelectorAll('[data-delwx]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-delwx]').forEach(b=>b.onclick=async()=>{
     const i=b.dataset.delwx;
     if(round(wallets[i])!==0||wUsed(i))return msg('لا يمكن حذف محفظة لها رصيد أو عمليات');
-    if(!confirm('حذف هذه المحفظة؟'))return;
+    if(!(await askC('حذف هذه المحفظة؟')))return;
     cfg.wx=cfg.wx.filter(w=>w.id!==i);delete wallets[i];if(filterWallet===i)filterWallet='all';
     save();render();msg('تم حذف المحفظة');
   });
@@ -1598,8 +1619,8 @@ function bind(){
   document.querySelectorAll('.eef').forEach(fm=>fm.onsubmit=e=>{e.preventDefault();let f=new FormData(fm),x=expenses.find(v=>v.id===fm.dataset.id),a=round(f.get('amount')),w=f.get('wallet');if(!x||a<=0)return msg('مبلغ غير صحيح');wallets[x.wallet]=round(wallets[x.wallet]+x.amount);if(wallets[w]<a&&!cfg.allowNeg){wallets[x.wallet]=round(wallets[x.wallet]-x.amount);return msg('الرصيد غير كاف')}wallets[w]=round(wallets[w]-a);const _oc=x.category,_od=x.date;Object.assign(x,{amount:a,wallet:w,category:f.get('category'),date:f.get('date'),note:f.get('note').trim()});if((x.category!==_oc||x.date!==_od)&&!hidEv(x)){const _n=evAuto(x.date,x.category,x.ev);if(_n)x.ev=_n;else delete x.ev}editExp=null;save();render();msg('تم التعديل')});
   bindSubChips();bindEv();let ef=document.querySelector('#ef');if(ef)ef.onsubmit=async e=>{e.preventDefault();if(ef._bz)return;let f=new FormData(ef),a=round(f.get('amount')),w=f.get('wallet');if(a<=0)return msg('مبلغ غير صحيح');if(wallets[w]<a&&!cfg.allowNeg)return msg('الرصيد غير كاف');ef._bz=1;let evId='';try{evId=await evChoose(f.get('date'),f.get('category'))}finally{ef._bz=0}wallets[w]=round(wallets[w]-a);const nx={id:id(),amount:a,wallet:w,category:f.get('category'),date:f.get('date'),note:f.get('note').trim()};if(evId)nx.ev=evId;expenses.push(nx);let fvMsg='';if(f.get('fav')){const fv={id:id(),amount:a,wallet:w,category:f.get('category'),note:f.get('note').trim()};if(!cfg.favs.some(x=>x.amount===a&&x.wallet===w&&x.category===fv.category&&x.note===fv.note)){if(cfg.favs.length>=10)fvMsg='الحد الأقصى 10 مفضلات';else{cfg.favs.push(fv);fvMsg='تمت الإضافة إلى المفضلة'}}}save();render();msg(limitNote(f.get('category'))||evWarn(evId)||fvMsg||evHidMsg(evId)||budgetNote()||'تم تسجيل المصروف')};
   
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
-    if(!confirm('حذف هذا المصروف؟'))return;
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!(await askC('حذف هذا المصروف؟')))return;
     let x=expenses.find(e=>e.id===b.dataset.del);if(!x)return;
     let _idx = expenses.indexOf(x);
     let _w = x.wallet, _amt = x.amount;
@@ -1642,8 +1663,8 @@ function bind(){
     editRec=null; applyRecurring(); save(); render(); msg('تم التعديل');
   });
   
-  document.querySelectorAll('[data-delrec]').forEach(b=>b.onclick=()=>{
-    if(!confirm('حذف هذا المصروف المتكرر؟')) return;
+  document.querySelectorAll('[data-delrec]').forEach(b=>b.onclick=async()=>{
+    if(!(await askC('حذف هذا المصروف المتكرر؟'))) return;
     let r=recurring.find(x=>x.id===b.dataset.delrec);
     if(!r) return;
     let _idx = recurring.indexOf(r);
@@ -1708,9 +1729,9 @@ function bind(){
     payDebt=null;save();render();msg(rem(d)<=0?'تم تسديد الدين بالكامل':'تم تسجيل الدفعة')
   });
 
-  document.querySelectorAll('[data-delpay]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-delpay]').forEach(b=>b.onclick=async()=>{
     let d=debts.find(x=>x.id===b.dataset.debt);
-    if(!d||!confirm('حذف هذه الدفعة؟'))return;
+    if(!d||!(await askC('حذف هذه الدفعة؟')))return;
     let p = d.payments.find(x=>x.id===b.dataset.delpay);
     if(!p) return;
     let _idx = d.payments.indexOf(p);
@@ -1758,8 +1779,8 @@ function bind(){
     save();render();msg('تم التعديل');
   });
   
-  document.querySelectorAll('[data-deldebt]').forEach(b=>b.onclick=()=>{
-    if(!confirm('حذف هذا الدين نهائياً؟'))return;
+  document.querySelectorAll('[data-deldebt]').forEach(b=>b.onclick=async()=>{
+    if(!(await askC('حذف هذا الدين نهائياً؟')))return;
     let d=debts.find(x=>x.id===b.dataset.deldebt);
     if(!d) return;
     const wNext = Object.assign({}, wallets);
@@ -1813,9 +1834,9 @@ function bind(){
     wallets=w2;m.amount=a;m.to=nw;m.date=f.get('date')||m.date;m.source=String(f.get('source')||'').trim();
     editMove=null;save();render();msg('تم تعديل الإيداع');
   });
-  document.querySelectorAll('[data-delmove]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-delmove]').forEach(b=>b.onclick=async()=>{
     const m=moves.find(x=>x.id===b.dataset.delmove);
-    if(!m||!confirm('حذف هذه الحركة وعكس أثرها على الأرصدة؟'))return;
+    if(!m||!(await askC('حذف هذه الحركة وعكس أثرها على الأرصدة؟')))return;
     let _idx = moves.indexOf(m);
     let _walletsCopy = Object.assign({}, wallets);
 
@@ -1869,8 +1890,8 @@ function bind(){
     }
   });
 
-  document.querySelectorAll('[data-delgoal]').forEach(b=>b.onclick=()=>{
-    if(!confirm('حذف هذا الهدف؟'))return;
+  document.querySelectorAll('[data-delgoal]').forEach(b=>b.onclick=async()=>{
+    if(!(await askC('حذف هذا الهدف؟')))return;
     let g=goals.find(x=>x.id===b.dataset.delgoal);
     if(!g) return;
     let _idx = goals.indexOf(g), _wCopy = Object.assign({}, wallets);
@@ -1901,7 +1922,7 @@ function bind(){
       let d=JSON.parse(await file.files[0].text());
       const wxIn=(Array.isArray(d.cfg&&d.cfg.wx)?d.cfg.wx:[]).filter(w=>w&&typeof w.id==='string'&&w.id&&w.name).slice(0,WMAX-2).map(w=>({id:w.id,name:String(w.name).slice(0,20),ico:firstG(w.ico)||'👛'})),ids=['account','cash'].concat(wxIn.map(w=>w.id));
       if(!Array.isArray(d.expenses)||!Array.isArray(d.debts)||!(Array.isArray(d.cats)||Array.isArray(d.customCats))||!d.wallets||!['account','cash'].every(k=>Number.isFinite(Number(d.wallets[k])))||!d.expenses.every(x=>Number(x.amount)>0&&ids.includes(x.wallet))||!d.debts.every(x=>Number(x.amount)>0&&['lend','borrow'].includes(x.type)))throw 0;
-      if(!confirm('سيستبدل الاستيراد البيانات الحالية. متابعة؟')){file.value='';return}
+      if(!(await askC('سيستبدل الاستيراد البيانات الحالية. متابعة؟',{ok:'متابعة',title:'استيراد البيانات'}))){file.value='';return}
       
       expenses=d.expenses.map(x=>Object.assign({},x,{id:String(x.id||id()),amount:round(x.amount),date:String(x.date||'').slice(0,10),note:String(x.note||'')}));
       debts=d.debts.map(x=>migr(Object.assign({id:id(),person:''},x,{amount:round(x.amount)})));
@@ -2058,14 +2079,14 @@ function bindCatModal() {
   list.querySelectorAll('.cancel-edit-cat').forEach(b => b.onclick = e => {
     e.stopPropagation(); editCat = null; renderCatModalList();
   });
-  list.querySelectorAll('.del-cat-btn').forEach(b => b.onclick = e => {
+  list.querySelectorAll('.del-cat-btn').forEach(b => b.onclick = async e => {
     e.stopPropagation();
     if (cats.length <= 1) return msg('يجب إبقاء فئة واحدة على الأقل');
     let c = cats.find(x => x.id === b.dataset.id);
     if (!c) return;
     const p = c.parent ? cats.find(x => x.id === c.parent) : null;
     const confirmMsg = p ? 'حذف «' + c.name + '»؟ ستُنقل مصاريفه السابقة إلى «' + p.name + '».' : 'حذف فئة «' + c.name + '»؟ ستظهر مصاريفها السابقة كغير مصنفة.';
-    if (!confirm(confirmMsg)) return;
+    if (!(await askC(confirmMsg))) return;
     if (p) {
       expenses.forEach(x => { if(x.category === c.id) x.category = p.id; });
       recurring.forEach(r => { if(r.category === c.id) r.category = p.id; });
