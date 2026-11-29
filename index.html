@@ -1059,11 +1059,12 @@ function evBtns(kind,i){
 }
 function evWarn(i){const v=i&&evById(i);if(!v||!(v.budget>0))return'';const p=evSpent(v)/v.budget*100;return p>=100?'⛔ تجاوزت ميزانية '+v.name:p>=cfg.warn?'⚠️ اقتربت من ميزانية '+v.name+' ('+Math.round(p)+'٪)':''}
 function evHidMsg(i){const v=i&&evById(i);return v&&!v.inc?v.emoji+' سُجّل ضمن «'+v.name+'» (خارج المصاريف)':''}
-function evDlg(html,btns,cv){
+function evDlg(html,btns,cv,opt){
   return new Promise(res=>{
+    const cp=opt&&opt.row;
     const o=document.createElement('div');
-    o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;z-index:1300;padding:16px';
-    o.innerHTML='<div role="dialog" aria-modal="true" style="background:var(--card);color:var(--text);width:100%;max-width:420px;border-radius:20px;padding:18px;box-shadow:0 10px 25px rgba(0,0,0,.25);max-height:85vh;overflow:auto"><div style="margin-bottom:14px;line-height:1.8;font-size:14px">'+html+'</div><div style="display:flex;flex-direction:column;gap:8px">'+btns.map((b,i)=>'<button type="button" data-k="'+i+'" class="'+(b.cls||'')+'" style="width:100%;padding:12px;'+(b.st||'')+'">'+b.t+'</button>').join('')+'</div></div>';
+    o.style.cssText='position:fixed;inset:0;background:rgba(2,6,23,.78);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:1300;padding:20px';
+    o.innerHTML='<div role="dialog" aria-modal="true" style="background:var(--card);color:var(--text);width:100%;max-width:'+(cp?320:420)+'px;border-radius:20px;padding:'+(cp?16:18)+'px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.6);max-height:85vh;overflow:auto"><div style="margin-bottom:'+(cp?12:14)+'px;line-height:1.7;font-size:'+(cp?13:14)+'px">'+html+'</div><div style="display:flex;flex-direction:'+(cp?'row':'column')+';gap:8px">'+btns.map((b,i)=>'<button type="button" data-k="'+i+'" class="'+(b.cls||'')+'" style="width:100%;flex:1;min-width:0;padding:'+(cp?'10px 8px':'12px')+';'+(cp?'font-size:14px;':'')+(b.st||'')+'">'+b.t+'</button>').join('')+'</div></div>';
     document.body.appendChild(o);ico(o);tr(o);
     o.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{o.remove();res(btns[+b.dataset.k].v)});
     if(cv!==undefined)o.onclick=e=>{if(e.target===o){o.remove();res(cv)}};
@@ -1071,8 +1072,8 @@ function evDlg(html,btns,cv){
 }
 function askC(txt,o){
   o=o||{};const dl=o.ok===undefined||o.danger;
-  return evDlg('<div style="display:flex;gap:12px;align-items:flex-start"><div style="flex-shrink:0;margin-top:2px;color:'+(dl?'var(--danger)':'var(--primary)')+'">'+(dl?evIc(EV_TRASH):'⚠️')+'</div><div style="min-width:0"><b style="font-size:16px;display:block;margin-bottom:6px">'+esc(o.title||(dl?'تأكيد الحذف':'تأكيد'))+'</b><span style="word-break:break-word">'+esc(txt)+'</span></div></div>',
-    [{v:true,t:esc(o.ok||'حذف'),st:dl?'background:var(--danger);border:0;color:#fff':''},{v:false,t:'إلغاء',cls:'secondary'}],false);
+  return evDlg('<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex-shrink:0;margin-top:1px;color:'+(dl?'var(--danger)':'var(--primary)')+'">'+(dl?evIc(EV_TRASH):'⚠️')+'</div><div style="min-width:0"><b style="font-size:15px;display:block;margin-bottom:4px">'+esc(o.title||(dl?'تأكيد الحذف':'تأكيد'))+'</b><span style="word-break:break-word">'+esc(txt)+'</span>'+(o.detail?'<div class="muted" style="margin-top:8px;padding:6px 10px;background:var(--bg);border-radius:10px;font-size:12px;word-break:break-word">'+esc(o.detail)+'</div>':'')+'</div></div>',
+    [{v:false,t:'إلغاء',cls:'secondary'},{v:true,t:esc(o.ok||'حذف'),st:dl?'background:var(--danger);border:0;color:#fff':''}],false,{row:1});
 }
 async function evChoose(d,c){
   const m=evMatches(d,c);
@@ -1620,8 +1621,8 @@ function bind(){
   bindSubChips();bindEv();let ef=document.querySelector('#ef');if(ef)ef.onsubmit=async e=>{e.preventDefault();if(ef._bz)return;let f=new FormData(ef),a=round(f.get('amount')),w=f.get('wallet');if(a<=0)return msg('مبلغ غير صحيح');if(wallets[w]<a&&!cfg.allowNeg)return msg('الرصيد غير كاف');ef._bz=1;let evId='';try{evId=await evChoose(f.get('date'),f.get('category'))}finally{ef._bz=0}wallets[w]=round(wallets[w]-a);const nx={id:id(),amount:a,wallet:w,category:f.get('category'),date:f.get('date'),note:f.get('note').trim()};if(evId)nx.ev=evId;expenses.push(nx);let fvMsg='';if(f.get('fav')){const fv={id:id(),amount:a,wallet:w,category:f.get('category'),note:f.get('note').trim()};if(!cfg.favs.some(x=>x.amount===a&&x.wallet===w&&x.category===fv.category&&x.note===fv.note)){if(cfg.favs.length>=10)fvMsg='الحد الأقصى 10 مفضلات';else{cfg.favs.push(fv);fvMsg='تمت الإضافة إلى المفضلة'}}}save();render();msg(limitNote(f.get('category'))||evWarn(evId)||fvMsg||evHidMsg(evId)||budgetNote()||'تم تسجيل المصروف')};
   
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-    if(!(await askC('حذف هذا المصروف؟')))return;
     let x=expenses.find(e=>e.id===b.dataset.del);if(!x)return;
+    if(!(await askC('حذف هذا المصروف؟',{detail:cat(rootId(x.category)).name+(x.note?' · '+x.note:'')+' — '+fmt(x.amount)})))return;
     let _idx = expenses.indexOf(x);
     let _w = x.wallet, _amt = x.amount;
     wallets[_w]=round(wallets[_w]+_amt);
