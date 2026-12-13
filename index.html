@@ -2271,8 +2271,19 @@ document.addEventListener('touchmove', e => {
   if (isDragging) e.preventDefault();
 }, { passive: false });
 
+// شبكة أمان: إزالة أي نسخة سحب عالقة، وإنهاء السحب إن غادر المستخدم التطبيق
+const _sweepClones = () => setTimeout(() => {
+  if (!isDragging) document.querySelectorAll('.drag-clone').forEach(x => x.remove());
+}, 200);
+['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(t => addEventListener(t, _sweepClones, true));
+addEventListener('blur', () => cancelActiveDrag());
+addEventListener('pagehide', () => cancelActiveDrag());
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelActiveDrag(); });
+
 function startDrag(item, e, pointerId) {
   if (isDragging) return;
+  const cm = document.getElementById('catModal');
+  if (!item.isConnected || !document.getElementById('dragList') || !cm || !cm.classList.contains('active')) return;
   if (navigator.vibrate) navigator.vibrate(40);
   isDragging = true;
   dragItem = item;
@@ -2409,7 +2420,10 @@ function onDragEnd() {
 
 function cancelActiveDrag() {
   if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-  if (isDragging) onDragEnd();
+  if (isDragging) { try { onDragEnd(); } catch (_) {} }
+  isDragging = false;
+  if (autoScrollRAF) cancelAnimationFrame(autoScrollRAF);
+  dragClone = null;
   document.querySelectorAll('.drag-clone').forEach(x => x.remove());
 }
 
